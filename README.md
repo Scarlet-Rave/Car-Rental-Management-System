@@ -8,7 +8,7 @@ No installation or account is required, and your changes stay in your browser.
 
 The calendar shows every car and who has it. Drag across the free days to make a booking, and the price is worked out for you. The website opens with sample data, so you can try it immediately.
 
-> Improved version, built in 2026. The original was a university group project. The original was a database without an interface.
+> Improved version, built in 2026. The original was a university group project that delivered a database without an interface.
 
 ## Screenshots
 
@@ -39,7 +39,7 @@ The screenshots use sample data.
 
 ## What is new in this version
 
-The original was a set of SQL files: 13 tables, sample records and example queries.
+The first version was a set of SQL files: 13 tables, sample records and example queries.
 
 - **Added:** All the pages, daily prices, booking status, late charges and a link between promotions and rentals.
 - **Corrected:** A customer with rentals can no longer be deleted together with their payments. Fuel use and CO2 now have clear units that agree with each other.
