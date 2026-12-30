@@ -41,9 +41,9 @@ The screenshots use sample data.
 
 The original was a set of SQL files: 13 tables, sample records and example queries.
 
-- **Added:** all the pages, daily prices, booking status, late charges and a link between promotions and rentals.
-- **Corrected:** a customer with rentals can no longer be deleted together with their payments. Fuel use and CO2 now have clear units that agree with each other.
-- **Replaced:** all the sample people and records.
+- **Added:** All the pages, daily prices, booking status, late charges and a link between promotions and rentals.
+- **Corrected:** A customer with rentals can no longer be deleted together with their payments. Fuel use and CO2 now have clear units that agree with each other.
+- **Replaced:** All the sample people and records.
 
 ## Important notes
 
@@ -84,4 +84,4 @@ Any change on the `main` branch updates the live website automatically.
 
 **Built with:** HTML, CSS, JavaScript and SQLite ([sql.js](https://github.com/sql-js/sql.js)). Playwright is used for testing.
 
-**Credits and usage:** sql.js is used under the [MIT License](vendor/sql.js-LICENSE.txt), and the [Onest](fonts/Onest-OFL.txt) font under the SIL Open Font License. This project does not have an open-source license yet.
+**Credits and usage:** The sql.js library is used under the [MIT License](vendor/sql.js-LICENSE.txt), and the [Onest](fonts/Onest-OFL.txt) font under the SIL Open Font License. This project does not have an open-source license yet.
