@@ -19,7 +19,8 @@ const route = () => { const [, page = '', id = ''] = location.hash.split('/'); r
 app.render = () => {
   const [page, id] = route(), key = `${page}/${id}`, moved = last !== null && last !== key;
   document.body.dataset.page = page || 'calendar';
-  $('links').innerHTML = Object.entries(PAGES).map(([p, [name]]) => `<a href="#/${p}"${p === page ? ' aria-current="page"' : ''}>${name}</a>`).join('');
+  const link = ([p, [name]]) => `<a href="#/${p}"${p === page ? ' aria-current="page"' : ''}>${name}</a>`, all = Object.entries(PAGES), extra = all.findIndex(([p]) => p === page) > 3;
+  $('links').innerHTML = `${all.slice(0, 4).map(link).join('')}<div class="extra"><button data-act="more" aria-expanded="false" aria-controls="extra"${extra ? ' class="here"' : ''}>${extra ? PAGES[page][0] : 'More'}${icon('down')}</button><div id="extra">${all.slice(4).map(link).join('')}</div></div>`;
   PAGES[page][1](id);
   document.title = `${$('page').querySelector('h1')?.textContent ?? PAGES[page][0]} | Car Rental`;
   $('note').hidden = !store.isBlocked(); $('note').textContent = 'Your browser is blocking storage, so changes will be lost when you close this page.';
@@ -50,15 +51,18 @@ actions.about = () => dialog('About this project', `<p>Improved version, built i
   <h3>New in this version</h3><ul><li>Screens for the whole rental desk, from booking to return.</li><li>The same car can’t be booked twice on the same dates.</li><li>Prices, discounts and late days are worked out for you.</li><li>Customers with rentals can’t be deleted by accident.</li><li>Fuel use and CO2 have clear units.</li></ul>
   <h3>Please note</h3><p>All customers, staff, prices and rentals are invented. No real payment is taken. Your changes are saved only in this browser.</p>`);
 actions.menu = el => { const on = el.getAttribute('aria-expanded') !== 'true'; el.setAttribute('aria-expanded', String(on)); $('links').classList.toggle('open', on); };
-const shut = () => { $('menu').setAttribute('aria-expanded', 'false'); $('links').classList.remove('open'); };
+actions.more = el => el.setAttribute('aria-expanded', String(el.getAttribute('aria-expanded') !== 'true'));
+const fewer = () => document.querySelector('[data-act=more]')?.setAttribute('aria-expanded', 'false');
+addEventListener('click', e => { if (!e.target.closest('.extra')) fewer(); });
+const shut = () => { fewer(); $('menu').setAttribute('aria-expanded', 'false'); $('links').classList.remove('open'); };
 
 addEventListener('hashchange', () => { shut(); closeDialog(); app.render(); });
-addEventListener('keydown', e => { if (e.key === 'Escape' && $('links').classList.contains('open')) { shut(); $('menu').focus(); } });
+addEventListener('keydown', e => { const m = document.querySelector('[data-act=more][aria-expanded=true]'); if (e.key === 'Escape' && m) { fewer(); m.focus(); return; } if (e.key === 'Escape' && $('links').classList.contains('open')) { shut(); $('menu').focus(); } });
 // A page left open overnight moves on to the new day.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && app.db && today() !== app.today && !$('dialog').open) { app.today = today(); if (!app.touched) { startSample(); saveNow(); } app.render(); } });
 
 async function start() {
-  $('menu').innerHTML = `${icon('menu')}Menu`; app.today = today();
+  $('menu').innerHTML = icon('menu'); $('add').innerHTML = `${icon('plus')}<span>New booking</span>`; app.today = today();
   try {
     SQL = await globalThis.initSqlJs({ locateFile: f => `vendor/${f}` });
     const saved = await useSaved(); if (saved !== true) { startSample(); saveNow(); }

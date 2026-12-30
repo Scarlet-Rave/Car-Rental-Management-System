@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Car Rental</title>
 <meta name="description" content="A car rental desk with a booking calendar, running on a real SQL database in your browser.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f5f2fb">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/onest.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
@@ -13,12 +13,18 @@
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity=".06"/><stop offset=".62" stop-color="#120c22" stop-opacity=".04"/><stop offset="1" stop-color="#120c22" stop-opacity=".48"/></linearGradient>
+<linearGradient id="glass" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#8a84a6"/><stop offset=".45" stop-color="#3a3350"/><stop offset="1" stop-color="#1f1930"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f4f2fa"/><stop offset="1" stop-color="#a9a4bb"/></linearGradient>
+<radialGradient id="ground"><stop stop-color="#1b1030" stop-opacity=".34"/><stop offset="1" stop-color="#1b1030" stop-opacity="0"/></radialGradient>
+</defs></svg>
 <a class="skip" href="#page" onclick="event.preventDefault();const p=document.getElementById('page');p.tabIndex=-1;p.focus()">Skip to content</a>
 <header><a class="brand" href="#/"><img src="icon.svg" alt="" width="36" height="36">Car Rental</a>
-<button id="menu" class="b" data-act="menu" aria-expanded="false" aria-controls="links">Menu</button><nav id="links" aria-label="Pages"></nav></header>
+<nav id="links" aria-label="Pages"></nav><button id="add" class="b go" data-act="newBooking" aria-label="New booking"></button><button id="menu" class="ib" data-act="menu" aria-expanded="false" aria-controls="links" aria-label="Menu"></button></header>
 <p id="note" class="note" role="status" hidden></p>
 <main id="page"><p class="loading">Opening the database…</p><noscript>This app needs JavaScript.</noscript></main>
-<footer><span>Improved version, built in 2026. The original was a university group project.</span><span class="row"><button class="link" data-act="about">About this project</button><button class="link" data-act="reset">Reset sample data</button></span></footer>
+<footer><span>Improved version, built in 2026</span><span class="row"><button class="link" data-act="about">About this project</button><button class="link" data-act="reset">Reset sample data</button></span></footer>
 <dialog id="dialog" aria-labelledby="dialogTitle"><div id="dialogBody"></div></dialog>
 <div id="toast" class="toast" role="status" popover="manual"></div>
 </body>

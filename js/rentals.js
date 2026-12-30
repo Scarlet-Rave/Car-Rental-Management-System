@@ -1,26 +1,26 @@
-import { $, esc, rm, num, plural, options, changes, actions, icon } from './ui.js';
+import { $, esc, rm0, num, chips, refocus, changes, actions } from './ui.js';
 import { app, q } from './state.js';
 import * as D from './dates.js';
 import * as R from './rules.js';
-import { badge, STATUS } from './rental.js';
+import { badge, statusOf, rentalRow } from './rental.js';
 
-const S = { text: '', status: '', shown: 40 };
-const PAID = '(SELECT COALESCE(SUM(amount),0) FROM payment WHERE rentalID = r.rentalID)';
+const S = { text: '', status: 'out', shown: 8 };
+const KINDS = [['out', 'With customers'], ['booked', 'Booked'], ['returned', 'Returned'], ['cancelled', 'Cancelled'], ['', 'All']];
 export function rentalsPage() {
-  $('page').innerHTML = `<div class="head"><h1>Rentals</h1><button class="b go" data-act="newBooking">${icon('plus')}New booking</button></div>
-    <div class="tools"><label class="inline grow"><span>Search</span><input id="rText" type="search" value="${esc(S.text)}" placeholder="Name, car or rental number" data-live="rentals"></label>
-    <label class="inline"><span>Status</span><select id="rStatus" data-live="rentals">${options([['', 'All'], ...Object.entries(STATUS), ['late', 'Late']], S.status)}</select></label></div><div id="rList"></div>`;
+  $('page').innerHTML = `<div class="head"><h1>Rentals</h1><input id="rText" class="find" type="search" value="${esc(S.text)}" placeholder="Search name or car" aria-label="Search name or car" data-live="rentals"></div>${chips('rentalKind', 'Status', KINDS, S.status)}<section class="panel" id="rList"></section>`;
   draw();
 }
 function draw() {
   const words = `%${S.text.trim().replace(/[\\%_]/g, m => '\\' + m)}%`;
-  const rows = q(`SELECT r.*, c.nameCustomer, car.carModel, ${PAID} AS paid FROM rental r JOIN customer c USING (customerID) JOIN car USING (carID)
-    WHERE (c.nameCustomer LIKE ?1 ESCAPE '\\' OR car.carModel LIKE ?1 ESCAPE '\\' OR r.rentalID LIKE ?1 ESCAPE '\\')
-    AND (?2 = '' OR r.status = ?2 OR (?2 = 'late' AND ((r.status = 'out' AND r.dropOffDate < ?3) OR (r.status = 'booked' AND r.pickUpDate < ?3)))) ORDER BY r.pickUpDate DESC, r.rentalID DESC`, [words, S.status, app.today]);
-  $('rList').innerHTML = rows.length ? `<p class="quiet" aria-live="polite">${plural(rows.length, 'rental')}. ${rm(rows.reduce((n, r) => n + r.paid, 0))} paid.</p>
-    <table class="stack"><thead><tr><th>Rental</th><th>Customer</th><th>Car</th><th>Dates</th><th>Status</th><th class="n">Total</th></tr></thead><tbody>${rows.slice(0, S.shown).map(r => `<tr><td data-l="Rental"><button class="link" data-act="rental" data-id="${r.rentalID}">${r.rentalID}</button></td><td data-l="Customer"><a href="#/customers/${r.customerID}">${esc(r.nameCustomer)}</a></td><td data-l="Car">${esc(r.carModel)}</td><td data-l="Dates">${D.span(r.pickUpDate, r.dropOffDate)}</td><td data-l="Status">${badge(r)}</td><td data-l="Total" class="n">${r.status === 'booked' ? rm(R.price(r.dailyRate, r.pickUpDate, r.dropOffDate, r.discount).total) : r.status === 'cancelled' ? '' : rm(r.paid)}</td></tr>`).join('')}</tbody></table>
-    ${rows.length > S.shown ? `<button class="b more" data-act="moreRentals">Show more (${num(rows.length - S.shown)} left)</button>` : ''}` : `<p class="empty">No rentals match. <button class="link" data-act="clearRentals">Clear the filters</button></p>`;
+  // Cars that are due back first come first; everything else starts with the newest.
+  const rows = q(`SELECT r.*, c.nameCustomer, car.carModel, car.color, car.bodyType, (SELECT COALESCE(SUM(amount),0) FROM payment WHERE rentalID = r.rentalID) AS paid FROM rental r JOIN customer c USING (customerID) JOIN car USING (carID)
+    WHERE (c.nameCustomer LIKE ?1 ESCAPE '\\' OR car.carModel LIKE ?1 ESCAPE '\\' OR r.rentalID LIKE ?1 ESCAPE '\\') AND (?2 = '' OR r.status = ?2)
+    ORDER BY CASE ?2 WHEN 'out' THEN r.dropOffDate WHEN 'booked' THEN r.pickUpDate END, r.pickUpDate DESC, r.rentalID DESC`, [words, S.status]);
+  const total = r => (r.status === 'cancelled' ? '' : `<span class="amt">${rm0(r.status === 'booked' ? R.price(r.dailyRate, r.pickUpDate, r.dropOffDate, r.discount).total : r.paid)}</span>`);
+  $('rList').innerHTML = rows.length ? `<ul class="list">${rows.slice(0, S.shown).map(r => rentalRow(r, r.nameCustomer, `${r.carModel}, ${D.span(r.pickUpDate, r.dropOffDate).replaceAll(' ', '\u00a0')}`, (S.status === '' || statusOf(r)[0] === 'late' ? badge(r) : '') + total(r))).join('')}</ul>
+    ${rows.length > S.shown ? `<button class="b soft-b more" data-act="moreRentals">Show more (${num(rows.length - S.shown)})</button>` : ''}` : `<p class="empty">No rentals here. ${S.text ? '<button class="link" data-act="clearRentals">Clear the search</button>' : ''}</p>`;
 }
-changes.rentals = (el, e) => { if (el.id === 'rText' && e.type === 'change') return; S.text = $('rText').value; S.status = $('rStatus').value; S.shown = 40; draw(); };
-actions.moreRentals = () => { const n = S.shown; S.shown += 40; draw(); $('rList').querySelectorAll('tbody .link')[n]?.focus(); };
-actions.clearRentals = () => { S.text = S.status = ''; app.render(); $('rText').focus(); };
+changes.rentals = (el, e) => { if (e.type === 'change') return; S.text = el.value; S.shown = 8; draw(); };
+actions.rentalKind = el => { S.status = el.dataset.id; S.shown = 8; app.render(); refocus(el); };
+actions.moreRentals = () => { const n = S.shown; S.shown += 20; draw(); $('rList').querySelectorAll('.item')[n]?.focus(); };
+actions.clearRentals = () => { S.text = ''; app.render(); $('rText').focus(); };

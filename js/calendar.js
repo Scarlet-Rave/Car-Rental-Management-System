@@ -1,49 +1,52 @@
 // The main page: every car in a row, every day in a column.
-import { $, esc, rm, rm0, icon, options, plural, actions, changes } from './ui.js';
+import { $, esc, rm, icon, options, dialog, actions, changes } from './ui.js';
 import { app, q, CAR, branches } from './state.js';
 import * as D from './dates.js';
 import * as R from './rules.js';
 import { drawCar } from './cars.js';
-import { bookingDialog } from './rental.js';
+import { bookingDialog, rentalRow } from './rental.js';
 
-const S = { start: null, branch: '', pick: null, cols: 0, focus: null };
-let list = [], taken = [], drag = null, made = null;
+const S = { start: null, branch: '', pick: null, cols: 0, focus: null, all: false };
+let list = [], every = [], taken = [], drag = null, made = null;
 
+const FEW = 7;
 function measure() {
-  const w = $('page').clientWidth - parseFloat(getComputedStyle($('page')).paddingLeft) * 2, first = w >= 1000 ? 250 : w >= 600 ? 200 : 116;
-  return { first, cols: Math.max(4, Math.min(21, Math.floor((w - first) / (w >= 600 ? 62 : 46)))) };
+  const st = getComputedStyle($('page')), w = $('page').clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - (innerWidth >= 600 ? 48 : 24), first = w >= 1000 ? 220 : w >= 600 ? 180 : 104;
+  return { first, cols: Math.max(4, Math.min(14, Math.floor((w - first) / (w >= 1000 ? 88 : w >= 600 ? 62 : 44)))) };
 }
-const startDay = () => S.start ?? D.add(app.today, S.cols >= 10 ? -2 : 0);
+const startDay = () => S.start ?? app.today;
 const lateBooking = r => r.status === 'booked' && r.pickUpDate < app.today;
 
+// What needs doing today, in up to three short groups.
+const GROUPS = [['late', 'late'], ['back', 'back today'], ['going', 'going out today']];
+const todayJobs = () => q(`SELECT r.*, c.nameCustomer, car.carModel, car.color, car.bodyType FROM rental r JOIN customer c USING (customerID) JOIN car USING (carID)
+  WHERE ((r.status = 'booked' AND r.pickUpDate <= ?1) OR (r.status = 'out' AND r.dropOffDate <= ?1)) AND (?2 = '' OR car.locationID = ?2)
+  ORDER BY CASE WHEN r.status = 'out' THEN r.dropOffDate ELSE r.pickUpDate END, r.rentalID`, [app.today, S.branch]).map(r => ({ ...r, group: r.status === 'out' ? (r.dropOffDate < app.today ? 'late' : 'back') : lateBooking(r) ? 'late' : 'going' }));
 function jobs() {
-  const rows = q(`SELECT r.*, c.nameCustomer, car.carModel, car.color, car.bodyType FROM rental r JOIN customer c USING (customerID) JOIN car USING (carID)
-    WHERE ((r.status = 'booked' AND r.pickUpDate <= ?1) OR (r.status = 'out' AND r.dropOffDate <= ?1)) AND (?2 = '' OR car.locationID = ?2)
-    ORDER BY CASE WHEN r.status = 'out' THEN r.dropOffDate ELSE r.pickUpDate END, r.status DESC, r.rentalID`, [app.today, S.branch]);
-  if (!rows.length) return '<p class="quiet jobs-none">Nothing to pick up or return today.</p>';
-  return `<ul class="jobs">${rows.map(r => {
-    const late = r.status === 'out' ? r.dropOffDate < app.today : lateBooking(r);
-    const words = r.status === 'out' ? (late ? `Late since ${D.short(D.add(r.dropOffDate, 1))}` : 'Returns today') : late ? `Not picked up on ${D.short(r.pickUpDate)}` : 'Picks up today';
-    return `<li><button data-act="rental" data-id="${r.rentalID}" class="job${late ? ' late' : ''}">${drawCar(r)}<span><b>${words}</b>${esc(r.nameCustomer)}, ${esc(r.carModel)}</span></button></li>`;
-  }).join('')}</ul>`;
+  const rows = todayJobs(), some = GROUPS.map(([k, t]) => [k, t, rows.filter(r => r.group === k).length]).filter(x => x[2]);
+  return some.length ? `<ul class="jobs">${some.map(([k, t, n]) => `<li><button class="job ${k}" data-act="jobs" data-id="${k}"><b>${n}</b> ${t}</button></li>`).join('')}</ul>` : '<p class="soft">Nothing to pick up or return today.</p>';
 }
+actions.jobs = el => {
+  const rows = todayJobs().filter(r => r.group === el.dataset.id), title = { late: 'Late', back: 'Coming back today', going: 'Going out today' }[el.dataset.id];
+  dialog(title, `<ul class="list">${rows.map(r => rentalRow(r, r.nameCustomer, r.group === 'late' ? `${r.carModel}, ${r.status === 'out' ? `due back ${D.short(r.dropOffDate)}` : `not picked up on ${D.short(r.pickUpDate)}`}` : r.carModel)).join('')}</ul>`);
+};
 
 export function calendarPage() {
   const { first, cols } = measure(); S.cols = cols;
   if (S.branch && !branches().some(b => String(b[0]) === String(S.branch))) S.branch = '';
   const from = startDay(), days = Array.from({ length: cols }, (_, i) => D.add(from, i)), to = days.at(-1), { today } = app;
-  list = q(`${CAR} WHERE ?1 = '' OR car.locationID = ?1 ORDER BY car.locationID, car.carID`, [S.branch]);
+  every = q(`${CAR} WHERE ?1 = '' OR car.locationID = ?1 ORDER BY car.locationID, car.carID`, [S.branch]); list = S.all ? every : every.slice(0, FEW);
   taken = R.blocks(app.db, today);
   if (S.pick && !list.some(c => c.carID === S.pick.car)) S.pick = null;
-  const free = new Set(R.freeCars(app.db, today, today, today)), n = list.filter(c => free.has(c.carID)).length;
+  const free = new Set(R.freeCars(app.db, today, today, today)), n = every.filter(c => free.has(c.carID)).length;
   const past = q(`SELECT r.*, c.nameCustomer, r.returnedDate AS until FROM rental r JOIN customer c USING (customerID) WHERE r.status = 'returned' AND r.pickUpDate <= ? AND r.returnedDate >= ?`, [to, from]);
   const all = [...past, ...taken.filter(r => r.pickUpDate <= to && r.until >= from)];
   const col = d => D.diff(from, d) + 2;
 
-  let g = `<div class="corner" style="grid-area:1/1"></div>${days.map((d, i) => `<div class="day${d === today ? ' now' : ''}" style="grid-area:1/${i + 2}">${i === 0 || d.endsWith('-01') ? `<i>${D.short(d).split(' ')[1]}</i>` : ''}${D.dayName(d)}<b>${Number(d.slice(8))}</b></div>`).join('')}`;
+  let g = `<div class="corner" style="grid-area:1/1"></div>${days.map((d, i) => `<div class="day${d === today ? ' now' : ''}" style="grid-area:1/${i + 2}">${D.dayName(d)}<b>${Number(d.slice(8))}</b></div>`).join('')}`;
   list.forEach((c, r) => {
     const row = r + 2, mine = all.filter(b => b.carID === c.carID).sort((a, b) => (a.pickUpDate < b.pickUpDate ? -1 : 1)), shop = c.status === 'workshop', blocks = taken.filter(b => b.carID === c.carID);
-    g += `<a class="carhead" href="#/cars/${c.carID}" style="grid-area:${row}/1">${drawCar(c)}<span><b>${esc(c.carModel)}</b><small>${rm0(c.dailyRate)} a day</small></span></a>`;
+    g += `<a class="carhead" href="#/cars/${c.carID}" style="grid-area:${row}/1">${drawCar(c)}<b>${esc(c.carModel)}</b></a>`;
     days.forEach((d, i) => {
       const we = [0, 6].includes(D.weekday(d)) ? ' we' : '', can = !shop && d >= today && !R.clash(blocks, d, d);
       g += can ? `<button class="cell${we}" tabindex="-1" data-cell="${c.carID}|${d}" data-r="${r}" data-c="${i}" data-c2="${i}" style="grid-area:${row}/${i + 2}" aria-label="${esc(c.carModel)}, ${D.full(d)}, free"></button>` : `<div class="cell${we}" style="grid-area:${row}/${i + 2}"></div>`;
@@ -59,11 +62,13 @@ export function calendarPage() {
     if (S.pick?.car === c.carID && S.pick.to >= from && S.pick.from <= to) g += `<div class="bar new" style="grid-area:${row}/${col(D.max(S.pick.from, from))}/auto/${Math.min(cols + 2, col(S.pick.to) + 1)}"></div>`;
   });
   made = null;
-  $('page').innerHTML = `<div class="head"><div><h1>${n ? `${plural(n, 'car')} free today` : 'No cars free today'}</h1><p>Drag across empty days to book a car, or choose the first and last day.</p></div></div>${jobs()}
-    <div class="tools"><div class="pager"><button class="ib line" data-act="calBack" aria-label="Earlier days">${icon('left')}</button><button class="b" data-act="calToday">Today</button><button class="ib line" data-act="calNext" aria-label="Later days">${icon('right')}</button><strong>${D.span(from, to)}</strong></div>
-    <label class="inline"><span>Branch</span><select id="calBranch" data-live="calBranch">${options([['', 'All branches'], ...branches()], S.branch)}</select></label></div>
-    ${list.length ? `<div class="cal" id="cal" role="group" aria-label="Booking calendar. Use the arrow keys to move." style="grid-template-columns:${first}px repeat(${cols},minmax(0,1fr))">${g}</div>
-    <p class="key quiet"><span><i class="out"></i>With a customer</span><span><i class="booked"></i>Booked</span><span><i class="returned"></i>Returned</span><span><i class="late"></i>Late</span></p>` : '<p class="empty">This branch has no cars. Add one on the Cars page.</p>'}
+  const hidden = every.length - list.length, first7 = every.length > FEW;
+  $('page').innerHTML = `<div class="head"><h1>${n ? `${n} ${n === 1 ? 'car' : 'cars'} free today` : 'No cars free today'}</h1>${jobs()}</div>
+    <section class="panel" aria-label="Booking calendar"><div class="tools"><h2>${D.span(from, to)}</h2>
+    <div class="pager"><select id="calBranch" data-live="calBranch" aria-label="Branch">${options([['', 'All branches'], ...branches()], S.branch)}</select><span class="pair"><button class="ib" data-act="calBack" aria-label="Earlier days">${icon('left')}</button><button class="b flat" data-act="calToday">Today</button><button class="ib" data-act="calNext" aria-label="Later days">${icon('right')}</button></span></div></div>
+    ${list.length ? `<div class="cal" id="cal" role="group" aria-label="Use the arrow keys to move." style="grid-template-columns:${first}px repeat(${cols},minmax(0,1fr))">${g}</div>
+    <div class="under">${first7 ? `<button class="b soft-b" data-act="calAll" aria-expanded="${S.all}">${hidden ? `Show all ${every.length} cars` : 'Show fewer cars'}</button>` : ''}<p class="soft">Drag across free days to book.</p>
+    <p class="key soft"><span><i class="out"></i>With a customer</span><span><i class="booked"></i>Booked</span>${from < today ? '<span><i class="returned"></i>Returned</span>' : ''}</p></div>` : '<p class="empty">This branch has no cars. Add one on the Cars page.</p>'}</section>
     <div class="pickbar${S.pick ? ' on' : ''}" aria-live="polite">${pickWords()}</div>`;
   const cal = $('cal'); if (!cal) return;
   const f = (S.focus && cal.querySelector(`[data-cell="${S.focus}"]`)) || cal.querySelector('.cell[data-cell]') || cal.querySelector('.bar[data-id]'); if (f) f.tabIndex = 0;
@@ -73,7 +78,7 @@ export function calendarPage() {
 function pickWords() {
   if (!S.pick) return '';
   const c = list.find(x => x.carID === S.pick.car), p = R.price(c.dailyRate, S.pick.from, S.pick.to);
-  return `<span><b>${esc(c.carModel)}</b>, ${D.span(S.pick.from, S.pick.to)}. ${plural(p.days, 'day')}, ${rm(p.total)}.${S.pick.hit ? ` ${esc(S.pick.hit)} has the car on the days beside these.` : ''}</span><span class="row"><button class="b ghost" data-act="calClear">Clear</button><button class="b light" data-act="calBook">Book it</button></span>`;
+  return `${drawCar(c)}<span><b>${esc(c.carModel)}</b>${D.span(S.pick.from, S.pick.to)}, ${rm(p.total)}${S.pick.hit ? `. ${esc(S.pick.hit)} has it next to these days.` : ''}</span><span class="row"><button class="b ghost" data-act="calClear">Clear</button><button class="b light" data-act="calBook">Book it</button></span>`;
 }
 // Keeps the days inside the gap where the car is free.
 function choose(car, a, z) {
@@ -109,6 +114,7 @@ function keys(e) {
 }
 const move = n => { S.start = D.add(startDay(), n); app.render(); };
 actions.calBack = () => move(-Math.max(3, S.cols - 3)); actions.calNext = () => move(Math.max(3, S.cols - 3)); actions.calToday = () => { S.start = null; app.render(); };
+actions.calAll = () => { S.all = !S.all; app.render(); document.querySelector('[data-act=calAll]')?.focus(); };
 actions.calClear = () => { S.pick = null; app.render(); };
 actions.calBook = () => bookingDialog({ carID: S.pick.car, pickUpDate: S.pick.from, dropOffDate: S.pick.to });
 changes.calBranch = el => { S.branch = el.value; S.pick = null; app.render(); $('calBranch').focus(); };

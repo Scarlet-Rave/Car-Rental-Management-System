@@ -1,5 +1,5 @@
 // Everything about one rental: booking, changing, handing over, extending and returning.
-import { $, esc, rm, num, plural, field, input, select, dialog, closeDialog, ask, actions, forms, changes } from './ui.js';
+import { $, esc, rm, rm0, fold, num, plural, field, input, select, dialog, closeDialog, ask, actions, forms, changes } from './ui.js';
 import { app, q, one, desk, CAR } from './state.js';
 import * as D from './dates.js';
 import * as R from './rules.js';
@@ -10,8 +10,10 @@ import { customerFields } from './customers.js';
 export const STATUS = { booked: 'Booked', out: 'With customer', returned: 'Returned', cancelled: 'Cancelled' };
 export const statusOf = r => (r.status === 'out' && r.dropOffDate < app.today ? ['late', 'Late'] : r.status === 'booked' && r.pickUpDate < app.today ? ['late', 'Not picked up'] : [r.status, STATUS[r.status]]);
 export const badge = r => { const [k, t] = statusOf(r); return `<span class="badge ${k}">${t}</span>`; };
+// One line in any list of rentals.
+export const rentalRow = (r, title, sub, end = '') => `<li><button class="item" data-act="rental" data-id="${r.rentalID}">${drawCar(r)}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span>${end}</button></li>`;
 const pay = () => field('paymentMethod', 'Payment method', select('paymentMethod', R.METHODS.map(m => [m, m]), R.METHODS[0]));
-const carList = () => q(`${CAR} ORDER BY car.carModel`).map(c => [c.carID, `${c.carModel}, ${c.color}, ${c.city}${c.status === 'workshop' ? ' (workshop)' : ''}`]);
+const carList = () => q(`${CAR} ORDER BY car.carModel`).map(c => [c.carID, `${c.carModel}, ${c.city}${c.status === 'workshop' ? ' (workshop)' : ''}`]);
 
 /* ---------- booking form ---------- */
 function bookingForm(b, id) {
@@ -20,7 +22,7 @@ function bookingForm(b, id) {
     ${field('carID', 'Car', select('carID', carList(), b.carID))}</div>
     <fieldset class="two newc" hidden disabled>${customerFields({}, true)}</fieldset>
     <div class="two">${field('pickUpDate', 'Pick-up date', input('pickUpDate', b.pickUpDate, `type="date" ${id ? '' : `min="${app.today}"`}`))}${field('dropOffDate', 'Drop-off date', input('dropOffDate', b.dropOffDate, 'type="date"'))}</div>
-    <div class="two">${field('promotionID', 'Promotion', select('promotionID', [], ''))}${id ? '' : field('staffID', 'Booked by', select('staffID', desk(), b.staffID ?? desk()[0]?.[0]))}</div>
+    ${fold('More options', `<div class="two">${field('promotionID', 'Promotion', select('promotionID', [], ''))}${id ? '' : field('staffID', 'Booked by', select('staffID', desk(), b.staffID ?? desk()[0]?.[0]))}</div>`)}
     <div class="sum" id="sum" aria-live="polite"></div><p class="msg" role="alert"></p>
     <div class="row end"><button type="button" class="b" data-act="${id ? 'rental' : 'closeDialog'}" data-id="${id ?? ''}">${id ? 'Back' : 'Not now'}</button><button class="b go">${id ? 'Save changes' : 'Book this car'}</button></div></form>`;
 }
@@ -64,21 +66,20 @@ export function rentalDialog(id, mode = '') {
   const open = (name, cls = '') => `<form class="step ${cls}" data-form="${name}" data-id="${id}" novalidate>`;
   let step = '';
   if (mode === 'change') { autoPromo = false; dialog(`Change booking ${id}`, bookingForm(r, id), true); changes.booking($('dialogBody').querySelector('form')); return; }
-  if (r.status === 'booked') step = why ? `<div class="step"><p>${esc(why)}</p></div>` : `${open('handOver')}<h3>Hand over the car</h3><div class="two">${pay()}<p class="amount"><span>To pay now</span><b>${rm(p.total)}</b></p></div>${end('<button class="b go">Take payment and hand over</button>')}`;
-  if (r.status === 'out' && mode !== 'extend') step = `${open('takeBack')}<h3>Take the car back</h3><div class="two">${field('kmDriven', 'Distance driven (km)', input('kmDriven', '', 'inputmode="numeric" autocomplete="off"'), 'Used for the fuel and emissions page.')}${late ? `${pay()}<p class="amount"><span>${plural(late, 'late day')} to pay now</span><b>${rm(late * r.dailyRate)}</b></p>` : ''}</div>${end('<button class="b go">Return the car</button>')}`;
+  if (r.status === 'booked') step = why ? `<div class="step"><p>${esc(why)}</p></div>` : `${open('handOver')}<div class="two">${pay()}<p class="amount"><span>To pay now</span><b>${rm(p.total)}</b></p></div>${end('<button class="b go">Hand over</button>')}`;
+  if (r.status === 'out' && mode !== 'extend') step = `${open('takeBack')}<div class="two">${field('kmDriven', 'Distance driven (km)', input('kmDriven', '', 'inputmode="numeric" autocomplete="off"'))}${late ? `${pay()}<p class="amount"><span>${plural(late, 'late day')} to pay now</span><b>${rm(late * r.dailyRate)}</b></p>` : ''}</div>${end('<button class="b go">Return the car</button>')}`;
   if (r.status === 'out' && mode === 'extend') step = `${open('extend')}<h3>Extend the rental</h3><div class="two">${field('dropOffDate', 'New drop-off date', input('dropOffDate', D.max(D.add(r.dropOffDate, 1), t), `type="date" min="${D.max(D.add(r.dropOffDate, 1), t)}"`))}${pay()}</div><p>Extra days cost ${rm(r.dailyRate)} each and are paid now.</p>${end('<button class="b go">Take payment and extend</button>')}`;
   const said = q('SELECT comment FROM feedback WHERE rentalID = ?', [id]), helps = q('SELECT * FROM support_service WHERE rentalID = ? ORDER BY requestID', [id]);
-  const more = mode ? '' : `<div class="row">${r.status === 'booked' ? `<button class="b" data-act="rentalMode" data-id="${id}" data-mode="change">Change booking</button><button class="b" data-act="cancelRental" data-id="${id}">Cancel booking</button>` : ''}${r.status === 'out' ? `<button class="b" data-act="rentalMode" data-id="${id}" data-mode="extend">Extend</button>` : ''}${r.status !== 'cancelled' ? `<button class="b" data-act="rentalMode" data-id="${id}" data-mode="help">Add support request</button>` : ''}${r.status === 'returned' && !said.length ? `<button class="b" data-act="rentalMode" data-id="${id}" data-mode="feedback">Add feedback</button>` : ''}</div>`;
+  const more = mode ? '' : `<div class="row minor">${r.status === 'booked' ? `<button class="b" data-act="rentalMode" data-id="${id}" data-mode="change">Change booking</button><button class="b" data-act="cancelRental" data-id="${id}">Cancel booking</button>` : ''}${r.status === 'out' ? `<button class="b" data-act="rentalMode" data-id="${id}" data-mode="extend">Extend</button>` : ''}${r.status !== 'cancelled' ? `<button class="b" data-act="rentalMode" data-id="${id}" data-mode="help">Ask for support</button>` : ''}${r.status === 'returned' && !said.length ? `<button class="b" data-act="rentalMode" data-id="${id}" data-mode="feedback">Add feedback</button>` : ''}</div>`;
   if (mode === 'help') step = `${open('help')}${field('words', 'What does the customer need?', '<textarea name="words" rows="3" maxlength="400"></textarea>')}${end('<button class="b go">Add request</button>')}`;
   if (mode === 'feedback') step = `${open('feedback')}${field('comment', 'What did the customer say?', '<textarea name="comment" rows="3" maxlength="400"></textarea>')}${end('<button class="b go">Save feedback</button>')}`;
-  dialog(`${r.nameCustomer}, ${r.carModel}`, `<div class="rent"><a class="pic" href="#/cars/${r.carID}" aria-label="Open the ${esc(r.carModel)} page">${drawCar(r)}</a><dl class="facts">
-    <dt>Status</dt><dd>${badge(r)}</dd><dt>Dates</dt><dd>${D.span(r.pickUpDate, r.dropOffDate)}, ${plural(p.days, 'day')}</dd>${r.returnedDate ? `<dt>Returned</dt><dd>${D.short(r.returnedDate)}</dd>` : ''}
-    <dt>Branch</dt><dd>${esc(r.city)}</dd><dt>Phone</dt><dd>${esc(r.phoneNo)}</dd><dt>Booked by</dt><dd>${esc(r.nameStaff)}, ${D.short(r.bookedOn)}</dd>
-    ${r.kmDriven !== null ? `<dt>Driven</dt><dd>${num(r.kmDriven)} km, about ${num(r.kmDriven * r.fuelEfficiency / 100, 1)} litres and ${num(r.kmDriven * r.averageCO2Emitted / 1000, 1)} kg of CO2</dd>` : ''}
-    ${r.status !== 'cancelled' ? `<dt>${r.status === 'booked' ? 'Price' : 'Paid'}</dt><dd>${rm(r.status === 'booked' ? p.total : bills.reduce((n, b) => n + b.amount, 0))}${r.discount ? `, with ${num(r.discount, 2)}% off (${esc(r.descriptionForPromo.split(' - ')[0])})` : ''}</dd>` : ''}</dl></div>${step}${more}
-    ${bills.length ? `<h3>Invoices</h3><div class="scroll"><table><thead><tr><th>Invoice</th><th>For</th><th>Paid</th><th class="n">Amount</th></tr></thead><tbody>${bills.map(b => `<tr><td>${b.invoiceID}</td><td>${esc(b.descriptionForInvoice)}</td><td>${D.short(b.paidOn)}, ${esc(b.paymentMethod)}</td><td class="n">${rm(b.amount)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    ${helps.length ? `<h3>Support requests</h3><ul class="plain">${helps.map(h => `<li>${esc(h.descriptionForSupport)} <span class="badge">${h.status}</span></li>`).join('')}</ul>` : ''}
-    ${said.map(s => `<h3>Feedback</h3><p>${esc(s.comment)}</p>`).join('')}`, true);
+  const paid = r.status === 'booked' ? p.total : bills.reduce((n, b) => n + b.amount, 0);
+  dialog(r.nameCustomer, `<a class="rent" href="#/cars/${r.carID}" aria-label="Open the ${esc(r.carModel)} page">${drawCar(r)}</a>
+    <div class="gist"><div><b>${esc(r.carModel)}</b><p>${D.span(r.pickUpDate, r.dropOffDate)}${r.status === 'cancelled' ? '' : `, ${rm0(paid)}`}</p></div>${badge(r)}</div>${step}${more}
+    ${fold('Details', `<dl><dt>Phone</dt><dd>${esc(r.phoneNo)}</dd><dt>Branch</dt><dd>${esc(r.city)}</dd><dt>Booked by</dt><dd>${esc(r.nameStaff)}, ${D.short(r.bookedOn)}</dd>
+      ${r.discount ? `<dt>Promotion</dt><dd>${esc(r.descriptionForPromo.split(' - ')[0])}, ${num(r.discount, 2)}% off</dd>` : ''}${r.returnedDate ? `<dt>Returned</dt><dd>${D.short(r.returnedDate)}</dd>` : ''}
+      ${r.kmDriven !== null ? `<dt>Driven</dt><dd>${num(r.kmDriven)} km, about ${num(r.kmDriven * r.fuelEfficiency / 100, 1)} litres</dd>` : ''}${bills.map(b => `<dt>Invoice ${b.invoiceID}<small>${esc(b.descriptionForInvoice)}</small></dt><dd>${rm(b.amount)}<small>${D.short(b.paidOn)}, ${esc(b.paymentMethod)}</small></dd>`).join('')}
+      ${helps.map(h => `<dt>Support<small>${h.status}</small></dt><dd>${esc(h.descriptionForSupport)}</dd>`).join('')}${said.map(f => `<dt>Feedback</dt><dd>${esc(f.comment)}</dd>`).join('')}</dl>`)}`);
 }
 actions.rental = el => rentalDialog(Number(el.dataset.id));
 actions.rentalMode = el => { rentalDialog(Number(el.dataset.id), el.dataset.mode); $('dialogBody').querySelector('form input, form textarea, form select')?.focus(); };

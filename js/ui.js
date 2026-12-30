@@ -9,8 +9,13 @@ export const options = (list, chosen) => list.map(([v, t]) => `<option value="${
 export const field = (name, label, control, hint = '') => `<label class="f" data-f="${name}"><span>${label}</span>${control}${hint ? `<small>${hint}</small>` : ''}</label>`;
 export const input = (name, value = '', attrs = '') => `<input name="${name}" value="${esc(value)}" ${attrs}>`;
 export const select = (name, list, chosen, attrs = '') => `<select name="${name}" ${attrs}>${options(list, chosen)}</select>`;
-const PATHS = { left: 'M14 6l-6 6 6 6', right: 'M10 6l6 6-6 6', close: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', menu: 'M4 7h16M4 12h16M4 17h16' };
+const PATHS = { left: 'M14 6l-6 6 6 6', right: 'M10 6l6 6-6 6', close: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', menu: 'M4 8h16M4 16h16', down: 'M7 10l5 5 5-5' };
 export const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
+
+// A short row of choices. The chosen one keeps the keyboard focus after the page is drawn again.
+export const chips = (act, label, list, chosen) => `<div class="chips" role="group" aria-label="${label}">${list.map(([v, t]) => `<button data-act="${act}" data-id="${esc(v)}" aria-pressed="${String(v) === String(chosen)}">${esc(t)}</button>`).join('')}</div>`;
+export const refocus = el => document.querySelector(`[data-act="${el.dataset.act}"][data-id="${CSS.escape(el.dataset.id)}"]`)?.focus();
+export const fold = (title, html, open = false) => `<details class="fold"${open ? ' open' : ''}><summary>${title}${icon('down')}</summary><div>${html}</div></details>`;
 
 export const actions = {}, forms = {}, changes = {};
 

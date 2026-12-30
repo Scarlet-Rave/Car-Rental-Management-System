@@ -1,9 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
-  <rect x="2.4" y="2.4" width="59.2" height="59.2" rx="14" fill="#302643" stroke="#D5BCF8" stroke-opacity=".34" stroke-width="1"/>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6">
-<path d="m16 31 4-6h22l6 6v7H16z" fill="#4C3D61" stroke="#D5BCF8"/>
-<path d="m22 25 4-8h13l4 8m-22 8h5m12 0h5" stroke="#D5BCF8"/>
-<path d="M17 40v7c0 3 7 5 15 5s15-2 15-5v-7" fill="#4C3D61" stroke="#FFD2A7"/>
-<path d="M17 42c0 3 7 5 15 5s15-2 15-5" stroke="#FFD2A7"/>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#8f6bff"/><stop offset="1" stop-color="#4321b8"/></linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe0d2"/><stop offset="1" stop-color="#ff9fb4"/></linearGradient>
+    <clipPath id="tile"><rect width="64" height="64" rx="15"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path fill="url(#sky)" d="M0 0h64v64H0z"/>
+    <circle cx="39" cy="25" r="16" fill="url(#sun)"/>
+    <path fill="#2a1478" d="M0 49h64v15H0z"/>
+    <path fill="#fff" d="M-4 47V34C6 26 13 23.500 21 23.500c8 0 13 3.500 19 9.500 8 .8 13 2.300 16.500 5 2.300 1.900 2.500 4.500 2.300 7.500-.1 2.300-1.300 3.500-3.600 3.500H-2z"/>
+    <path fill="#4c2ac4" d="M-2 33.500C6 29 12 27.500 19 27.500c6 0 10 2 14 6.200z"/>
+    <path fill="#ff9fb4" d="M53 39.500c2.600.5 4 1.800 4.500 3.700H53a1.850 1.850 0 0 1 0-3.700z"/>
+    <circle cx="42" cy="49" r="7.600" fill="#1c0d55"/><circle cx="42" cy="49" r="3.100" fill="#fff"/>
+    <circle cx="4" cy="49" r="7.600" fill="#1c0d55"/><circle cx="4" cy="49" r="3.100" fill="#fff"/>
   </g>
 </svg>
