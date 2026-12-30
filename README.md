@@ -54,7 +54,7 @@ The first version was a set of SQL files: 13 tables, sample records and example 
 
 ## Project structure
 
-| To change | Go to |
+| Section | File Location |
 | --- | --- |
 | Colours and layout | `css/app.css` |
 | Database tables | `js/schema.js` |
