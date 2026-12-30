@@ -1,0 +1,19 @@
+{
+  "name": "car-rental",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Car rental desk with a real SQL database in the browser",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "sql.js": "^1.17.0"
+  }
+}
