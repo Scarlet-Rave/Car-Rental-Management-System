@@ -8,7 +8,7 @@ No installation or account is required, and your changes stay in your browser.
 
 The calendar shows every car and who has it. Drag across the free days to make a booking, and the price is worked out for you. The website opens with sample data, so you can try it immediately.
 
-> Improved version, built in 2026. The original, an Undergraduate group project completed in 2024, was a database without an interface.
+> Improved version, built in 2026. The original, an Undergraduate group project completed in July 2024, was a database without an interface.
 
 ## Screenshots
 

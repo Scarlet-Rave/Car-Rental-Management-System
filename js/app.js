@@ -46,7 +46,7 @@ async function useSaved() {
 }
 actions.reset = () => ask('Reset the sample data?', 'All your changes will be removed and the sample will start again from today.', 'Reset sample data', 'resetNow');
 actions.resetNow = () => { closeDialog(); startSample(); saveNow(); app.render(); toast('The sample data is back.'); };
-actions.about = () => dialog('About this project', `<p>Improved version, built in 2026. The original, an Undergraduate group project completed in 2024, was a database without an interface.</p>
+actions.about = () => dialog('About this project', `<p>Improved version, built in 2026. The original, an Undergraduate group project completed in July 2024, was a database without an interface.</p>
   <p>It had 13 tables, a small set of sample records and 10 example queries. All of them are still here, on the <a href="#/database" data-act="closeDialog">Database page</a>.</p>
   <h3>New in this version</h3><ul><li>Screens for the whole rental desk, from booking to return.</li><li>The same car can’t be booked twice on the same dates.</li><li>Prices, discounts and late days are worked out for you.</li><li>Customers with rentals can’t be deleted by accident.</li><li>Fuel use and CO2 have clear units.</li></ul>
   <h3>Please note</h3><p>All customers, staff, prices and rentals are invented. No real payment is taken. Your changes are saved only in this browser.</p>`);
