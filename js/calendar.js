@@ -11,7 +11,7 @@ let list = [], every = [], taken = [], drag = null, made = null;
 
 const FEW = 7;
 function measure() {
-  const st = getComputedStyle($('page')), w = $('page').clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - (innerWidth >= 600 ? 48 : 24), first = w >= 1000 ? 220 : w >= 600 ? 180 : 104;
+  const st = getComputedStyle($('page')), w = $('page').clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - (innerWidth >= 600 ? 48 : 24), first = w >= 1000 ? 220 : w >= 600 ? 212 : 104;
   return { first, cols: Math.max(4, Math.min(14, Math.floor((w - first) / (w >= 1000 ? 88 : w >= 600 ? 62 : 44)))) };
 }
 const startDay = () => S.start ?? app.today;
